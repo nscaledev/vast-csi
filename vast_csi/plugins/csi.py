@@ -13,6 +13,7 @@
 #    License for the specific language governing permissions and limitations
 #    under the License.
 
+import ipaddress
 import os
 import uuid
 from datetime import datetime
@@ -81,6 +82,17 @@ ServiceCapabilities = cap_lib.ServiceCapabilities(
 # Helpers
 #
 ################################################################
+
+
+def wrap_ipv6(address: str) -> str:
+    try:
+        _ = ipaddress.IPv6Address(address)
+    except ipaddress.AddressValueError:
+        # Address is not a valid IPv6 address - return as-is
+        return address
+    else:
+        # Address is a valid IPv6 address - wrap it
+        return f"[{address}]"
 
 
 def mount(src, tgt, flags=""):
@@ -242,7 +254,7 @@ class CsiController(ControllerBase, Instrumented):
 
         logger.info(f"Creating temporary base view.")
         with vms_session.views.temp_view(path.dirname, view_policy.id, view_policy.tenant_id) as base_view:
-            mount_spec = f"{nfs_server_ip}:{base_view.alias}"
+            mount_spec = f"{wrap_ipv6(nfs_server_ip)}:{base_view.alias}"
             mounted = False
             tmpdir = local.path(mkdtemp())  # convert string to local.path
             tmpdir['.csi-unmounted'].touch()
@@ -575,7 +587,7 @@ class CsiNode(NodeBase, Instrumented):
             export_path = volume_context["export_path"]
         else:
             export_path = publish_context["export_path"]
-        mount_spec = f"{nfs_server_ip}:{export_path}"
+        mount_spec = f"{wrap_ipv6(nfs_server_ip)}:{export_path}"
 
         _validate_capabilities(volume_capability)
         target_path = local.path(target_path)
